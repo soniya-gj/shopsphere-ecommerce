@@ -8,13 +8,17 @@ import com.shopsphere.ecommerce.exception.ResourceNotFoundException;
 import com.shopsphere.ecommerce.mapper.ProductMapper;
 import com.shopsphere.ecommerce.repository.CategoryRepository;
 import com.shopsphere.ecommerce.repository.ProductRepository;
+import com.shopsphere.ecommerce.specification.ProductSpecifications;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -67,15 +71,43 @@ public class ProductService {
         validatePaginationParameters(page, size);
         validateSortingParameters(sortBy, direction);
 
-        Sort.Direction sortDirection =
-                Sort.Direction.fromString(direction);
-
-        Pageable pageable = PageRequest.of(
-                page,
-                size,
-                Sort.by(sortDirection, sortBy));
+        Pageable pageable = createPageable(page, size, sortBy, direction);
 
         return productRepository.findAll(pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Product> searchAndFilterProducts(
+            String search,
+            Long categoryId,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean active,
+            int page,
+            int size,
+            String sortBy,
+            String direction) {
+
+        validatePaginationParameters(page, size);
+        validateSortingParameters(sortBy, direction);
+        validatePriceRange(minPrice, maxPrice);
+
+        if (categoryId != null && !categoryRepository.existsById(categoryId)) {
+            throw new ResourceNotFoundException(
+                    "Category not found with id: " + categoryId);
+        }
+
+        Specification<Product> specification =
+                Specification.where(
+                        ProductSpecifications.hasSearchTerm(search))
+                        .and(ProductSpecifications.hasCategory(categoryId))
+                        .and(ProductSpecifications.hasMinimumPrice(minPrice))
+                        .and(ProductSpecifications.hasMaximumPrice(maxPrice))
+                        .and(ProductSpecifications.isActive(active));
+
+        Pageable pageable = createPageable(page, size, sortBy, direction);
+
+        return productRepository.findAll(specification, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -118,7 +150,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public java.util.List<Product> getProductsByCategory(Long categoryId) {
+    public List<Product> getProductsByCategory(Long categoryId) {
 
         if (!categoryRepository.existsById(categoryId)) {
             throw new ResourceNotFoundException(
@@ -129,7 +161,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public java.util.List<Product> getActiveProducts() {
+    public List<Product> getActiveProducts() {
         return productRepository.findByActiveTrue();
     }
 
@@ -138,6 +170,22 @@ public class ProductService {
         return categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Category not found with id: " + categoryId));
+    }
+
+    private Pageable createPageable(
+            int page,
+            int size,
+            String sortBy,
+            String direction) {
+
+        Sort.Direction sortDirection =
+                Sort.Direction.fromString(direction);
+
+        return PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy)
+        );
     }
 
     private void validatePaginationParameters(int page, int size) {
@@ -169,6 +217,28 @@ public class ProductService {
 
             throw new IllegalArgumentException(
                     "Sort direction must be either 'asc' or 'desc'");
+        }
+    }
+
+    private void validatePriceRange(
+            BigDecimal minPrice,
+            BigDecimal maxPrice) {
+
+        if (minPrice != null && minPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    "Minimum price cannot be negative");
+        }
+
+        if (maxPrice != null && maxPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    "Maximum price cannot be negative");
+        }
+
+        if (minPrice != null && maxPrice != null
+                && minPrice.compareTo(maxPrice) > 0) {
+
+            throw new IllegalArgumentException(
+                    "Minimum price cannot be greater than maximum price");
         }
     }
 }

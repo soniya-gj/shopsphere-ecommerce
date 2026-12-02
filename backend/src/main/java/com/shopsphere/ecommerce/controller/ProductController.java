@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -41,23 +42,37 @@ public class ProductController {
             @RequestParam(defaultValue = "asc") String direction) {
 
         Page<Product> productPage = productService.getAllProducts(
-                page,
-                size,
-                sortBy,
-                direction);
+                page, size, sortBy, direction);
 
-        List<ProductResponse> products = productPage.getContent()
-                .stream()
-                .map(ProductMapper::toResponse)
-                .toList();
+        return toPageResponse(productPage);
+    }
 
-        return new ProductPageResponse(
-                products,
-                productPage.getNumber(),
-                productPage.getSize(),
-                productPage.getTotalElements(),
-                productPage.getTotalPages(),
-                productPage.isLast());
+    @GetMapping("/search")
+    public ProductPageResponse searchAndFilterProducts(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction) {
+
+        Page<Product> productPage =
+                productService.searchAndFilterProducts(
+                        search,
+                        categoryId,
+                        minPrice,
+                        maxPrice,
+                        active,
+                        page,
+                        size,
+                        sortBy,
+                        direction
+                );
+
+        return toPageResponse(productPage);
     }
 
     @GetMapping("/{id}")
@@ -101,5 +116,22 @@ public class ProductController {
                 .stream()
                 .map(ProductMapper::toResponse)
                 .toList();
+    }
+
+    private ProductPageResponse toPageResponse(Page<Product> productPage) {
+
+        List<ProductResponse> products = productPage.getContent()
+                .stream()
+                .map(ProductMapper::toResponse)
+                .toList();
+
+        return new ProductPageResponse(
+                products,
+                productPage.getNumber(),
+                productPage.getSize(),
+                productPage.getTotalElements(),
+                productPage.getTotalPages(),
+                productPage.isLast()
+        );
     }
 }
