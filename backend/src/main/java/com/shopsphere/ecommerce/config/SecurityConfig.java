@@ -97,7 +97,9 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/v1/users/me",
                     "/api/v1/cart",
-                    "/api/v1/cart/**"
+                    "/api/v1/cart/**",
+                    "/api/v1/wishlist",
+                    "/api/v1/wishlist/**"
                 ).hasAnyRole("CUSTOMER", "ADMIN")
 
                 .anyRequest().denyAll()
