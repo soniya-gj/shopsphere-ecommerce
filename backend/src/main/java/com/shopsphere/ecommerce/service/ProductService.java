@@ -8,14 +8,28 @@ import com.shopsphere.ecommerce.exception.ResourceNotFoundException;
 import com.shopsphere.ecommerce.mapper.ProductMapper;
 import com.shopsphere.ecommerce.repository.CategoryRepository;
 import com.shopsphere.ecommerce.repository.ProductRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.Set;
 
 @Service
 @Transactional
 public class ProductService {
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id",
+            "name",
+            "price",
+            "createdAt",
+            "stockQuantity"
+    );
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
@@ -44,8 +58,24 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<Product> getAllProducts() {
-        return productRepository.findAll();
+    public Page<Product> getAllProducts(
+            int page,
+            int size,
+            String sortBy,
+            String direction) {
+
+        validatePaginationParameters(page, size);
+        validateSortingParameters(sortBy, direction);
+
+        Sort.Direction sortDirection =
+                Sort.Direction.fromString(direction);
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy));
+
+        return productRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +118,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<Product> getProductsByCategory(Long categoryId) {
+    public java.util.List<Product> getProductsByCategory(Long categoryId) {
 
         if (!categoryRepository.existsById(categoryId)) {
             throw new ResourceNotFoundException(
@@ -99,7 +129,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<Product> getActiveProducts() {
+    public java.util.List<Product> getActiveProducts() {
         return productRepository.findByActiveTrue();
     }
 
@@ -108,5 +138,37 @@ public class ProductService {
         return categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Category not found with id: " + categoryId));
+    }
+
+    private void validatePaginationParameters(int page, int size) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException(
+                    "Page number cannot be negative");
+        }
+
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "Page size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+    }
+
+    private void validateSortingParameters(
+            String sortBy,
+            String direction) {
+
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new IllegalArgumentException(
+                    "Invalid sort field. Allowed fields: "
+                            + ALLOWED_SORT_FIELDS);
+        }
+
+        if (direction == null
+                || !(direction.equalsIgnoreCase("asc")
+                || direction.equalsIgnoreCase("desc"))) {
+
+            throw new IllegalArgumentException(
+                    "Sort direction must be either 'asc' or 'desc'");
+        }
     }
 }

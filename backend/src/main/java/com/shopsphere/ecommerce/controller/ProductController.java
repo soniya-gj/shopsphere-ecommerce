@@ -1,11 +1,13 @@
 package com.shopsphere.ecommerce.controller;
 
 import com.shopsphere.ecommerce.dto.request.ProductRequest;
+import com.shopsphere.ecommerce.dto.response.ProductPageResponse;
 import com.shopsphere.ecommerce.dto.response.ProductResponse;
 import com.shopsphere.ecommerce.entity.Product;
 import com.shopsphere.ecommerce.mapper.ProductMapper;
 import com.shopsphere.ecommerce.service.ProductService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,12 +34,30 @@ public class ProductController {
     }
 
     @GetMapping
-    public List<ProductResponse> getAllProducts() {
+    public ProductPageResponse getAllProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction) {
 
-        return productService.getAllProducts()
+        Page<Product> productPage = productService.getAllProducts(
+                page,
+                size,
+                sortBy,
+                direction);
+
+        List<ProductResponse> products = productPage.getContent()
                 .stream()
                 .map(ProductMapper::toResponse)
                 .toList();
+
+        return new ProductPageResponse(
+                products,
+                productPage.getNumber(),
+                productPage.getSize(),
+                productPage.getTotalElements(),
+                productPage.getTotalPages(),
+                productPage.isLast());
     }
 
     @GetMapping("/{id}")
