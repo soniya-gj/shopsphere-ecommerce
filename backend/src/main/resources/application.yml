@@ -36,3 +36,9 @@ info:
     name: ShopSphere
     description: Full Stack E-Commerce Platform
     version: 0.0.1
+
+security:
+  jwt:
+    # Development-only fallback. Override using JWT_SECRET in production.
+    secret: ${JWT_SECRET:ShopSphere-Development-Secret-Key-2026-Change-Before-Production}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}

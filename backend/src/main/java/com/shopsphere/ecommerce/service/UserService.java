@@ -8,6 +8,7 @@ import com.shopsphere.ecommerce.entity.User;
 import com.shopsphere.ecommerce.exception.ConflictException;
 import com.shopsphere.ecommerce.exception.InvalidCredentialsException;
 import com.shopsphere.ecommerce.repository.UserRepository;
+import com.shopsphere.ecommerce.security.JwtService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,13 +22,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -73,8 +77,12 @@ public class UserService {
             throw new InvalidCredentialsException();
         }
 
+        String token = jwtService.generateToken(user);
+
         return new AuthResponse(
                 "Login successful",
+                token,
+                "Bearer",
                 toUserResponse(user)
         );
     }
