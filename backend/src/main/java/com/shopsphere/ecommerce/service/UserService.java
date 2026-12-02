@@ -7,6 +7,7 @@ import com.shopsphere.ecommerce.dto.response.UserResponse;
 import com.shopsphere.ecommerce.entity.User;
 import com.shopsphere.ecommerce.exception.ConflictException;
 import com.shopsphere.ecommerce.exception.InvalidCredentialsException;
+import com.shopsphere.ecommerce.exception.ResourceNotFoundException;
 import com.shopsphere.ecommerce.repository.UserRepository;
 import com.shopsphere.ecommerce.security.JwtService;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -49,6 +50,8 @@ public class UserService {
         user.setLastName(request.getLastName().trim());
         user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+
+        // Never accept a role from the registration request.
         user.setRole("CUSTOMER");
         user.setActive(true);
 
@@ -85,6 +88,21 @@ public class UserService {
                 "Bearer",
                 toUserResponse(user)
         );
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getCurrentUser(String email) {
+
+        User user = userRepository.findByEmailIgnoreCase(
+                        normalizeEmail(email))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found"));
+
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            throw new InvalidCredentialsException();
+        }
+
+        return toUserResponse(user);
     }
 
     private String normalizeEmail(String email) {
