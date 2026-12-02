@@ -1,7 +1,10 @@
-
 package com.shopsphere.ecommerce.service;
 
+import com.shopsphere.ecommerce.dto.request.CategoryRequest;
 import com.shopsphere.ecommerce.entity.Category;
+import com.shopsphere.ecommerce.exception.ConflictException;
+import com.shopsphere.ecommerce.exception.ResourceNotFoundException;
+import com.shopsphere.ecommerce.mapper.CategoryMapper;
 import com.shopsphere.ecommerce.repository.CategoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,12 +21,14 @@ public class CategoryService {
         this.categoryRepository = categoryRepository;
     }
 
-    public Category createCategory(Category category) {
+    public Category createCategory(CategoryRequest request) {
 
-        if (categoryRepository.existsByNameIgnoreCase(category.getName())) {
-            throw new IllegalArgumentException(
-                    "Category already exists: " + category.getName());
+        if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
+            throw new ConflictException(
+                    "Category already exists: " + request.getName());
         }
+
+        Category category = CategoryMapper.toEntity(request);
 
         return categoryRepository.save(category);
     }
@@ -37,7 +42,7 @@ public class CategoryService {
     public Category getCategoryById(Long id) {
 
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Category not found with id: " + id));
     }
 }

@@ -1,8 +1,11 @@
-
 package com.shopsphere.ecommerce.controller;
 
+import com.shopsphere.ecommerce.dto.request.CategoryRequest;
+import com.shopsphere.ecommerce.dto.response.CategoryResponse;
 import com.shopsphere.ecommerce.entity.Category;
+import com.shopsphere.ecommerce.mapper.CategoryMapper;
 import com.shopsphere.ecommerce.service.CategoryService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,17 +23,28 @@ public class CategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Category createCategory(@RequestBody Category category) {
-        return categoryService.createCategory(category);
+    public CategoryResponse createCategory(
+            @Valid @RequestBody CategoryRequest request) {
+
+        Category category = categoryService.createCategory(request);
+
+        return CategoryMapper.toResponse(category);
     }
 
     @GetMapping
-    public List<Category> getAllCategories() {
-        return categoryService.getAllCategories();
+    public List<CategoryResponse> getAllCategories() {
+
+        return categoryService.getAllCategories()
+                .stream()
+                .map(CategoryMapper::toResponse)
+                .toList();
     }
 
     @GetMapping("/{id}")
-    public Category getCategoryById(@PathVariable Long id) {
-        return categoryService.getCategoryById(id);
+    public CategoryResponse getCategoryById(@PathVariable Long id) {
+
+        Category category = categoryService.getCategoryById(id);
+
+        return CategoryMapper.toResponse(category);
     }
 }

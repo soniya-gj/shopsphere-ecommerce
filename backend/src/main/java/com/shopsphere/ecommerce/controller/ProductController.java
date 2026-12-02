@@ -1,8 +1,11 @@
-
 package com.shopsphere.ecommerce.controller;
 
+import com.shopsphere.ecommerce.dto.request.ProductRequest;
+import com.shopsphere.ecommerce.dto.response.ProductResponse;
 import com.shopsphere.ecommerce.entity.Product;
+import com.shopsphere.ecommerce.mapper.ProductMapper;
 import com.shopsphere.ecommerce.service.ProductService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,26 +23,39 @@ public class ProductController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Product createProduct(@RequestBody Product product) {
-        return productService.createProduct(product);
+    public ProductResponse createProduct(
+            @Valid @RequestBody ProductRequest request) {
+
+        Product product = productService.createProduct(request);
+
+        return ProductMapper.toResponse(product);
     }
 
     @GetMapping
-    public List<Product> getAllProducts() {
-        return productService.getAllProducts();
+    public List<ProductResponse> getAllProducts() {
+
+        return productService.getAllProducts()
+                .stream()
+                .map(ProductMapper::toResponse)
+                .toList();
     }
 
     @GetMapping("/{id}")
-    public Product getProductById(@PathVariable Long id) {
-        return productService.getProductById(id);
+    public ProductResponse getProductById(@PathVariable Long id) {
+
+        Product product = productService.getProductById(id);
+
+        return ProductMapper.toResponse(product);
     }
 
     @PutMapping("/{id}")
-    public Product updateProduct(
+    public ProductResponse updateProduct(
             @PathVariable Long id,
-            @RequestBody Product product) {
+            @Valid @RequestBody ProductRequest request) {
 
-        return productService.updateProduct(id, product);
+        Product product = productService.updateProduct(id, request);
+
+        return ProductMapper.toResponse(product);
     }
 
     @DeleteMapping("/{id}")
@@ -49,14 +65,21 @@ public class ProductController {
     }
 
     @GetMapping("/category/{categoryId}")
-    public List<Product> getProductsByCategory(
+    public List<ProductResponse> getProductsByCategory(
             @PathVariable Long categoryId) {
 
-        return productService.getProductsByCategory(categoryId);
+        return productService.getProductsByCategory(categoryId)
+                .stream()
+                .map(ProductMapper::toResponse)
+                .toList();
     }
 
     @GetMapping("/active")
-    public List<Product> getActiveProducts() {
-        return productService.getActiveProducts();
+    public List<ProductResponse> getActiveProducts() {
+
+        return productService.getActiveProducts()
+                .stream()
+                .map(ProductMapper::toResponse)
+                .toList();
     }
 }

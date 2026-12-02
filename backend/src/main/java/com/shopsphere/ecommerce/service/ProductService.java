@@ -1,8 +1,11 @@
-
 package com.shopsphere.ecommerce.service;
 
+import com.shopsphere.ecommerce.dto.request.ProductRequest;
 import com.shopsphere.ecommerce.entity.Category;
 import com.shopsphere.ecommerce.entity.Product;
+import com.shopsphere.ecommerce.exception.ConflictException;
+import com.shopsphere.ecommerce.exception.ResourceNotFoundException;
+import com.shopsphere.ecommerce.mapper.ProductMapper;
 import com.shopsphere.ecommerce.repository.CategoryRepository;
 import com.shopsphere.ecommerce.repository.ProductRepository;
 import org.springframework.stereotype.Service;
@@ -25,19 +28,16 @@ public class ProductService {
         this.categoryRepository = categoryRepository;
     }
 
-    public Product createProduct(Product product) {
+    public Product createProduct(ProductRequest request) {
 
-        if (productRepository.existsBySku(product.getSku())) {
-            throw new IllegalArgumentException(
-                    "Product SKU already exists: " + product.getSku());
+        if (productRepository.existsBySku(request.getSku())) {
+            throw new ConflictException(
+                    "Product SKU already exists: " + request.getSku());
         }
 
-        Long categoryId = product.getCategory().getId();
+        Category category = getCategory(request.getCategoryId());
 
-        Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Category not found with id: " + categoryId));
-
+        Product product = ProductMapper.toEntity(request);
         product.setCategory(category);
 
         return productRepository.save(product);
@@ -52,35 +52,30 @@ public class ProductService {
     public Product getProductById(Long id) {
 
         return productRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Product not found with id: " + id));
     }
 
-    public Product updateProduct(Long id, Product updatedProduct) {
+    public Product updateProduct(Long id, ProductRequest request) {
 
         Product existingProduct = getProductById(id);
 
-        if (!existingProduct.getSku().equals(updatedProduct.getSku())
-                && productRepository.existsBySku(updatedProduct.getSku())) {
+        if (!existingProduct.getSku().equalsIgnoreCase(request.getSku())
+                && productRepository.existsBySku(request.getSku())) {
 
-            throw new IllegalArgumentException(
-                    "Product SKU already exists: "
-                            + updatedProduct.getSku());
+            throw new ConflictException(
+                    "Product SKU already exists: " + request.getSku());
         }
 
-        Long categoryId = updatedProduct.getCategory().getId();
+        Category category = getCategory(request.getCategoryId());
 
-        Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Category not found with id: " + categoryId));
-
-        existingProduct.setName(updatedProduct.getName());
-        existingProduct.setSku(updatedProduct.getSku());
-        existingProduct.setDescription(updatedProduct.getDescription());
-        existingProduct.setPrice(updatedProduct.getPrice());
-        existingProduct.setStockQuantity(
-                updatedProduct.getStockQuantity());
-        existingProduct.setActive(updatedProduct.getActive());
+        existingProduct.setName(request.getName());
+        existingProduct.setSku(request.getSku());
+        existingProduct.setDescription(request.getDescription());
+        existingProduct.setPrice(request.getPrice());
+        existingProduct.setStockQuantity(request.getStockQuantity());
+        existingProduct.setActive(
+                request.getActive() == null || request.getActive());
         existingProduct.setCategory(category);
 
         return productRepository.save(existingProduct);
@@ -96,7 +91,7 @@ public class ProductService {
     public List<Product> getProductsByCategory(Long categoryId) {
 
         if (!categoryRepository.existsById(categoryId)) {
-            throw new IllegalArgumentException(
+            throw new ResourceNotFoundException(
                     "Category not found with id: " + categoryId);
         }
 
@@ -106,5 +101,12 @@ public class ProductService {
     @Transactional(readOnly = true)
     public List<Product> getActiveProducts() {
         return productRepository.findByActiveTrue();
+    }
+
+    private Category getCategory(Long categoryId) {
+
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Category not found with id: " + categoryId));
     }
 }
