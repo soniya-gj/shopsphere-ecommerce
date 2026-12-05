@@ -1,39 +1,20 @@
-
-# Java
-*.class
-*.jar
-*.war
-*.ear
-
-# Maven
-target/
-.mvn/timing.properties
-
-# IDE
-.idea/
-*.iml
-.vscode/
-.settings/
-.project
-.classpath
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-logs/
-
-# Environment variables and secrets
+# Environment and secrets
 .env
 .env.*
 !.env.example
 
-# Frontend
-node_modules/
-dist/
-.angular/
+# Docker
+*.log
 
-# Build
-build/
+# IDE
+.idea/
+.vscode/
+
+# Java / Maven
+target/
+*.class
+*.jar
+
+# OS
+.DS_Store
+Thumbs.db
