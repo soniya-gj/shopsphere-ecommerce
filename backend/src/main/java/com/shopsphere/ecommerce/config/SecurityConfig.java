@@ -1,3 +1,4 @@
+
 package com.shopsphere.ecommerce.config;
 
 import com.shopsphere.ecommerce.security.JwtAuthenticationFilter;
@@ -48,13 +49,18 @@ public class SecurityConfig {
 
         http
             .csrf(csrf -> csrf.disable())
+
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
+
             .authenticationProvider(authenticationProvider())
+
             .authorizeHttpRequests(auth -> auth
+
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
+                // Public authentication and actuator endpoints
                 .requestMatchers(
                     "/api/v1/auth/register",
                     "/api/v1/auth/login",
@@ -62,12 +68,21 @@ public class SecurityConfig {
                     "/actuator/info"
                 ).permitAll()
 
+                // Public product review and rating endpoints
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v1/products/*/reviews",
+                    "/api/v1/products/*/rating"
+                ).permitAll()
+
+                // Admin-only product and category creation
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/v1/products",
                     "/api/v1/categories"
                 ).hasRole("ADMIN")
 
+                // Admin-only product and category updates
                 .requestMatchers(
                     HttpMethod.PUT,
                     "/api/v1/products/**",
@@ -80,12 +95,25 @@ public class SecurityConfig {
                     "/api/v1/categories/**"
                 ).hasRole("ADMIN")
 
+                // Admin-only product and category deletion
                 .requestMatchers(
                     HttpMethod.DELETE,
                     "/api/v1/products/**",
                     "/api/v1/categories/**"
                 ).hasRole("ADMIN")
 
+                // Authenticated customers and admins can create reviews
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/v1/products/*/reviews"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                // Authenticated customers and admins can manage reviews
+                .requestMatchers(
+                    "/api/v1/reviews/**"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                // Product and category browsing
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/v1/products",
@@ -94,6 +122,7 @@ public class SecurityConfig {
                     "/api/v1/categories/**"
                 ).hasAnyRole("CUSTOMER", "ADMIN")
 
+                // User profile, cart, wishlist, address and order APIs
                 .requestMatchers(
                     "/api/v1/users/me",
                     "/api/v1/cart",
@@ -103,11 +132,14 @@ public class SecurityConfig {
                     "/api/v1/addresses",
                     "/api/v1/addresses/**",
                     "/api/v1/orders",
-                    "/api/v1/orders/**"
+                    "/api/v1/orders/**",
+                    "/api/v1/payments/**"
                 ).hasAnyRole("CUSTOMER", "ADMIN")
 
+                // Deny all unspecified endpoints
                 .anyRequest().denyAll()
             )
+
             .exceptionHandling(exception -> exception
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.sendError(
@@ -116,6 +148,7 @@ public class SecurityConfig {
                     );
                 })
             )
+
             .addFilterBefore(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter.class
