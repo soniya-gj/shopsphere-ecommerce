@@ -1,5 +1,7 @@
+
 package com.shopsphere.ecommerce.service;
 
+import com.shopsphere.ecommerce.config.CacheConfig;
 import com.shopsphere.ecommerce.dto.request.ProductRequest;
 import com.shopsphere.ecommerce.entity.Category;
 import com.shopsphere.ecommerce.entity.Product;
@@ -9,6 +11,11 @@ import com.shopsphere.ecommerce.mapper.ProductMapper;
 import com.shopsphere.ecommerce.repository.CategoryRepository;
 import com.shopsphere.ecommerce.repository.ProductRepository;
 import com.shopsphere.ecommerce.specification.ProductSpecifications;
+
+import org.hibernate.Hibernate;
+
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +53,16 @@ public class ProductService {
         this.categoryRepository = categoryRepository;
     }
 
+    @CacheEvict(
+            cacheNames = {
+                    CacheConfig.PRODUCT_BY_ID,
+                    CacheConfig.PRODUCT_PAGES,
+                    CacheConfig.PRODUCT_SEARCH,
+                    CacheConfig.PRODUCTS_BY_CATEGORY,
+                    CacheConfig.ACTIVE_PRODUCTS
+            },
+            allEntries = true
+    )
     public Product createProduct(ProductRequest request) {
 
         if (productRepository.existsBySku(request.getSku())) {
@@ -62,6 +79,10 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheNames = CacheConfig.PRODUCT_PAGES,
+            key = "#page + '-' + #size + '-' + #sortBy + '-' + #direction"
+    )
     public Page<Product> getAllProducts(
             int page,
             int size,
@@ -73,10 +94,22 @@ public class ProductService {
 
         Pageable pageable = createPageable(page, size, sortBy, direction);
 
-        return productRepository.findAll(pageable);
+        Page<Product> products = productRepository.findAll(pageable);
+        products.getContent().forEach(this::initializeCategory);
+
+        return products;
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheNames = CacheConfig.PRODUCT_SEARCH,
+            key = "T(java.util.Objects).toString(#search, '') + '-' + " +
+                    "T(java.util.Objects).toString(#categoryId, '') + '-' + " +
+                    "T(java.util.Objects).toString(#minPrice, '') + '-' + " +
+                    "T(java.util.Objects).toString(#maxPrice, '') + '-' + " +
+                    "T(java.util.Objects).toString(#active, '') + '-' + " +
+                    "#page + '-' + #size + '-' + #sortBy + '-' + #direction"
+    )
     public Page<Product> searchAndFilterProducts(
             String search,
             Long categoryId,
@@ -107,17 +140,40 @@ public class ProductService {
 
         Pageable pageable = createPageable(page, size, sortBy, direction);
 
-        return productRepository.findAll(specification, pageable);
+        Page<Product> products =
+                productRepository.findAll(specification, pageable);
+
+        products.getContent().forEach(this::initializeCategory);
+
+        return products;
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheNames = CacheConfig.PRODUCT_BY_ID,
+            key = "#id"
+    )
     public Product getProductById(Long id) {
 
-        return productRepository.findById(id)
+        Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Product not found with id: " + id));
+
+        initializeCategory(product);
+
+        return product;
     }
 
+    @CacheEvict(
+            cacheNames = {
+                    CacheConfig.PRODUCT_BY_ID,
+                    CacheConfig.PRODUCT_PAGES,
+                    CacheConfig.PRODUCT_SEARCH,
+                    CacheConfig.PRODUCTS_BY_CATEGORY,
+                    CacheConfig.ACTIVE_PRODUCTS
+            },
+            allEntries = true
+    )
     public Product updateProduct(Long id, ProductRequest request) {
 
         Product existingProduct = getProductById(id);
@@ -143,6 +199,16 @@ public class ProductService {
         return productRepository.save(existingProduct);
     }
 
+    @CacheEvict(
+            cacheNames = {
+                    CacheConfig.PRODUCT_BY_ID,
+                    CacheConfig.PRODUCT_PAGES,
+                    CacheConfig.PRODUCT_SEARCH,
+                    CacheConfig.PRODUCTS_BY_CATEGORY,
+                    CacheConfig.ACTIVE_PRODUCTS
+            },
+            allEntries = true
+    )
     public void deleteProduct(Long id) {
 
         Product product = getProductById(id);
@@ -150,6 +216,10 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheNames = CacheConfig.PRODUCTS_BY_CATEGORY,
+            key = "#categoryId"
+    )
     public List<Product> getProductsByCategory(Long categoryId) {
 
         if (!categoryRepository.existsById(categoryId)) {
@@ -157,12 +227,27 @@ public class ProductService {
                     "Category not found with id: " + categoryId);
         }
 
-        return productRepository.findByCategoryId(categoryId);
+        List<Product> products =
+                productRepository.findByCategoryId(categoryId);
+
+        products.forEach(this::initializeCategory);
+
+        return products;
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.ACTIVE_PRODUCTS)
     public List<Product> getActiveProducts() {
-        return productRepository.findByActiveTrue();
+
+        List<Product> products = productRepository.findByActiveTrue();
+
+        products.forEach(this::initializeCategory);
+
+        return products;
+    }
+
+    private void initializeCategory(Product product) {
+        Hibernate.initialize(product.getCategory());
     }
 
     private Category getCategory(Long categoryId) {

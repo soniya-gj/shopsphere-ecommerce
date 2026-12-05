@@ -56,7 +56,16 @@ public class OrderService {
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
     }
-
+   @CacheEvict(
+    cacheNames = {
+        CacheConfig.PRODUCT_BY_ID,
+        CacheConfig.PRODUCT_PAGES,
+        CacheConfig.PRODUCT_SEARCH,
+        CacheConfig.PRODUCTS_BY_CATEGORY,
+        CacheConfig.ACTIVE_PRODUCTS
+    },
+    allEntries = true
+)
     public OrderResponse checkout(
         String email,
         CheckoutRequest request

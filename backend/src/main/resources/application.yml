@@ -1,6 +1,8 @@
 spring:
   application:
     name: shopsphere-backend
+  cache:
+    type: caffeine
 
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/shopsphere}

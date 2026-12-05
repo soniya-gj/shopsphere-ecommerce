@@ -1,11 +1,16 @@
+
 package com.shopsphere.ecommerce.service;
 
+import com.shopsphere.ecommerce.config.CacheConfig;
 import com.shopsphere.ecommerce.dto.request.CategoryRequest;
 import com.shopsphere.ecommerce.entity.Category;
 import com.shopsphere.ecommerce.exception.ConflictException;
 import com.shopsphere.ecommerce.exception.ResourceNotFoundException;
 import com.shopsphere.ecommerce.mapper.CategoryMapper;
 import com.shopsphere.ecommerce.repository.CategoryRepository;
+
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +26,10 @@ public class CategoryService {
         this.categoryRepository = categoryRepository;
     }
 
+    @CacheEvict(
+            cacheNames = CacheConfig.ALL_CATEGORIES,
+            allEntries = true
+    )
     public Category createCategory(CategoryRequest request) {
 
         if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
@@ -34,11 +43,16 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.ALL_CATEGORIES)
     public List<Category> getAllCategories() {
         return categoryRepository.findAll();
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(
+            cacheNames = CacheConfig.CATEGORY_BY_ID,
+            key = "#id"
+    )
     public Category getCategoryById(Long id) {
 
         return categoryRepository.findById(id)

@@ -12,7 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.shopsphere.ecommerce.config.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
 import java.util.List;
 
 @Service
@@ -28,7 +29,16 @@ public class InventoryService {
         this.productRepository = productRepository;
         this.reservationRepository = reservationRepository;
     }
-
+@CacheEvict(
+    cacheNames = {
+        CacheConfig.PRODUCT_BY_ID,
+        CacheConfig.PRODUCT_PAGES,
+        CacheConfig.PRODUCT_SEARCH,
+        CacheConfig.PRODUCTS_BY_CATEGORY,
+        CacheConfig.ACTIVE_PRODUCTS
+    },
+    allEntries = true
+)
     @Transactional
     public void reserveInventory(CustomerOrder order) {
 
@@ -72,6 +82,17 @@ public class InventoryService {
         }
     }
 
+
+@CacheEvict(
+    cacheNames = {
+        CacheConfig.PRODUCT_BY_ID,
+        CacheConfig.PRODUCT_PAGES,
+        CacheConfig.PRODUCT_SEARCH,
+        CacheConfig.PRODUCTS_BY_CATEGORY,
+        CacheConfig.ACTIVE_PRODUCTS
+    },
+    allEntries = true
+)
     @Transactional
     public void releaseInventory(Long orderId) {
 
@@ -97,6 +118,7 @@ public class InventoryService {
             reservation.release();
         }
     }
+    
 
     @Transactional
     public void consumeReservations(Long orderId) {
