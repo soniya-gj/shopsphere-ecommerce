@@ -1,6 +1,9 @@
+
 package com.shopsphere.ecommerce.repository;
 
 import com.shopsphere.ecommerce.entity.CustomerOrder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -8,12 +11,9 @@ import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<CustomerOrder, Long> {
 
-    List<CustomerOrder> findByUserIdOrderByCreatedAtDesc(Long userId);
+    List<CustomerOrder> findByUserEmailOrderByCreatedAtDesc(String email);
 
-    Optional<CustomerOrder> findByIdAndUserId(Long id, Long userId);
+    Optional<CustomerOrder> findByIdAndUserEmail(Long id, String email);
 
-    Optional<CustomerOrder> findByOrderNumberAndUserId(
-        String orderNumber,
-        Long userId
-    );
+    Page<CustomerOrder> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }
